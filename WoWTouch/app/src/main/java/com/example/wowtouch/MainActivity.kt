@@ -23,9 +23,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val URL = "https://play.shadopan.com"
-        private const val DESKTOP_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     }
 
     private lateinit var webView: WebView
@@ -63,7 +60,7 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            userAgentString = DESKTOP_UA
+            userAgentString = desktopUserAgent()
             useWideViewPort = true
             loadWithOverviewMode = true
             setSupportZoom(false)
@@ -99,6 +96,15 @@ class MainActivity : Activity() {
         setContentView(webView)
         hideSystemBars()
         webView.loadUrl(URL)
+    }
+
+    // User-Agent de Chrome de escritorio usando la versión REAL del WebView instalado,
+    // para que el sitio no lo vea como un Chrome viejo.
+    private fun desktopUserAgent(): String {
+        val def = WebSettings.getDefaultUserAgent(this)
+        val ver = Regex("Chrome/([0-9.]+)").find(def)?.groupValues?.get(1) ?: "131.0.0.0"
+        return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/$ver Safari/537.36"
     }
 
     private fun hideSystemBars() {
