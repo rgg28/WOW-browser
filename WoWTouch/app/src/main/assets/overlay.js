@@ -16,6 +16,49 @@
   try { Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 0 }); } catch (e) {}
   try { delete window.ontouchstart; } catch (e) {}
 
+  // ---- Parecer Chrome de escritorio (Client Hints y window.chrome) ----
+  try {
+    const m = /Chrome\/(\d+)/.exec(navigator.userAgent);
+    const v = m ? m[1] : '131';
+    const full = v + '.0.0.0';
+    const brands = [
+      { brand: 'Not/A)Brand', version: '24' },
+      { brand: 'Chromium', version: v },
+      { brand: 'Google Chrome', version: v },
+    ];
+    const uad = {
+      brands, mobile: false, platform: 'Windows',
+      getHighEntropyValues: () => Promise.resolve({
+        brands, mobile: false, platform: 'Windows', platformVersion: '10.0.0',
+        architecture: 'x86', bitness: '64', model: '', wow64: false, uaFullVersion: full,
+        fullVersionList: brands.map(b => ({ brand: b.brand, version: b.version === '24' ? '24.0.0.0' : full })),
+      }),
+      toJSON: () => ({ brands, mobile: false, platform: 'Windows' }),
+    };
+    Object.defineProperty(navigator, 'userAgentData', { get: () => uad, configurable: true });
+  } catch (e) {}
+  try { if (!window.chrome) window.chrome = { runtime: {} }; } catch (e) {}
+
+  // ---- Informe de diagnóstico (botón "i") ----
+  function report() {
+    let gl2 = false;
+    try { gl2 = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+    return [
+      'UA: ' + navigator.userAgent,
+      'brands: ' + JSON.stringify(navigator.userAgentData && navigator.userAgentData.brands),
+      'WebGL2: ' + gl2,
+      'WebAssembly: ' + typeof WebAssembly,
+      'SharedArrayBuffer: ' + typeof SharedArrayBuffer,
+      'crossOriginIsolated: ' + window.crossOriginIsolated,
+      'OffscreenCanvas: ' + typeof OffscreenCanvas,
+      'WebGPU: ' + !!navigator.gpu,
+      'AudioWorklet: ' + typeof AudioWorkletNode,
+      'VideoDecoder: ' + typeof VideoDecoder,
+      'IndexedDB: ' + typeof indexedDB,
+      'pantalla: ' + innerWidth + 'x' + innerHeight + ' dpr ' + devicePixelRatio,
+    ].join('\n');
+  }
+
   const STRAFE = true;     // joystick lateral = Q/E (true) o A/D (false)
   const SENS = 1.2;        // sensibilidad de cámara
   const LONG_PRESS_MS = 450;
@@ -196,6 +239,20 @@
     const menu = el('div', 'menu', null, root);
     [['C','c'],['B','b'],['M','m'],['L','l'],['N','n'],['P','p'],['Esc','Escape'],['↵','Enter']]
       .forEach(([l, k]) => btn(l, k, menu));
+
+    // --- diagnóstico ---
+    const info = el('div', 'b', 'i', root);
+    Object.assign(info.style, { left: '8px', top: '6px', width: '32px', height: '32px', opacity: '.6' });
+    const panel = el('pre', null, null, root);
+    panel.style.cssText = 'position:absolute;left:8px;top:44px;max-width:80%;margin:0;padding:8px;' +
+      'background:rgba(0,0,0,.88);color:#7CFC00;font:11px monospace;white-space:pre-wrap;' +
+      'word-break:break-all;border-radius:8px;display:none;pointer-events:auto;user-select:text';
+    panel.addEventListener('touchstart', e => { e.stopPropagation(); panel.style.display = 'none'; });
+    info.addEventListener('touchstart', e => {
+      e.preventDefault(); e.stopPropagation();
+      panel.textContent = report();
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    });
 
     // --- salto, tab, modificadores ---
     btn('SALTO', ' ', root, { right: '14px', bottom: '28px', width: '72px', height: '72px', borderRadius: '50%' });
