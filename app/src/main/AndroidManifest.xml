@@ -1,17 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Internet -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Ventana flotante -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+
+    <!-- Servicio en primer plano -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 
     <application
         android:allowBackup="false"
         android:label="Shadopan Touch"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:usesCleartextTraffic="false"
+        android:supportsRtl="true">
 
+        <!-- Pantalla principal -->
         <activity
             android:name=".MainActivity"
             android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true">
 
             <intent-filter>
@@ -21,10 +31,12 @@
 
         </activity>
 
+        <!-- Controles flotantes -->
         <service
             android:name=".TouchOverlayService"
             android:exported="false"/>
 
+        <!-- Gestos de accesibilidad -->
         <service
             android:name=".GameAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
@@ -40,5 +52,23 @@
 
         </service>
 
+        <!-- Teclado personalizado -->
+        <service
+            android:name=".ShadopanKeyboardService"
+            android:label="Shadopan Touch Keyboard"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.view.InputMethod"/>
+            </intent-filter>
+
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/shadopan_ime"/>
+
+        </service>
+
     </application>
+
 </manifest>
