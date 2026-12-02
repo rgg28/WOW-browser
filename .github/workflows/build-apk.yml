@@ -2,14 +2,10 @@ name: Build Shadopan Touch APK
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
   pull_request:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
   workflow_dispatch:
 
@@ -17,52 +13,54 @@ permissions:
   contents: read
 
 concurrency:
-  group: shadopan-touch-build-${{ github.ref }}
+  group: shadopan-touch-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Compile Shadopan Touch
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Descargar el repositorio
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Configurar Java
       - name: Configure Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Configurar Android SDK
+      # Configurar herramientas Android sin pasar listas de paquetes
       - name: Configure Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
 
-      # 4. Verificar SDK
-      - name: Verify Android SDK
-        shell: bash
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          sdkmanager --version
-          adb version
-          test -d "$ANDROID_HOME/platforms/android-35"
-          test -d "$ANDROID_HOME/build-tools/35.0.0"
-
-      # 5. Verificar archivos del proyecto
-      - name: Validate project structure
+      # Instalar paquetes individualmente
+      - name: Install Android SDK packages
         shell: bash
         run: |
           set -e
 
+          yes | sdkmanager --licenses || true
+
+          sdkmanager --install "platform-tools"
+          sdkmanager --install "platforms;android-35"
+          sdkmanager --install "build-tools;35.0.0"
+
+      # Verificar instalación
+      - name: Verify Android SDK
+        run: |
+          echo "Android SDK: $ANDROID_HOME"
+          sdkmanager --list_installed
+
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
+          test -d "$ANDROID_HOME/platform-tools"
+
+      # Comprobar archivos
+      - name: Validate project
+        run: |
           test -f settings.gradle.kts
           test -f build.gradle.kts
           test -f gradle.properties
@@ -71,39 +69,31 @@ jobs:
           test -f app/src/main/assets/touch-controls.js
           test -f app/src/main/java/com/shadopan/touch/MainActivity.kt
 
-          echo "Project structure validated."
-
-      # 6. Configurar caché Gradle
-      - name: Configure Gradle cache
+      # Configurar Gradle
+      - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # 7. Compilar APK
-      - name: Build Debug APK
-        shell: bash
+      # Compilar
+      - name: Build APK
         run: |
-          set -o pipefail
-
           gradle assembleDebug \
             --no-daemon \
-            --stacktrace \
-            --warning-mode all
+            --stacktrace
 
-      # 8. Comprobar APK
+      # Verificar resultado
       - name: Verify APK
-        shell: bash
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
 
           if [ ! -f "$APK" ]; then
-            echo "ERROR: APK was not generated."
+            echo "ERROR: APK not generated"
             exit 1
           fi
 
-          echo "APK generated successfully:"
           ls -lh "$APK"
 
-      # 9. Publicar APK descargable
-      - name: Upload APK artifact
+      # Publicar APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ShadopanTouch-Android-APK
