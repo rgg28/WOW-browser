@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Compile Shadopan Touch
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -30,73 +30,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Utilizar el Android SDK preinstalado
       - name: Locate Android SDK
         shell: bash
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          set -e
 
-          if [ ! -d "$SDK_ROOT" ]; then
-            echo "Android SDK directory not found: $SDK_ROOT"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
+            echo "Android SDK not found."
             exit 1
           fi
 
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
 
-          echo "Android SDK found: $SDK_ROOT"
+          echo "SDK: $SDK"
 
-      # Encontrar sdkmanager sin instalar herramientas antiguas
-      - name: Locate SDK Manager
+      - name: Verify SDK packages
         shell: bash
         run: |
           set -e
 
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
-            -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
-            exit 1
-          fi
-
-          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-          echo "Using: $SDKMANAGER"
-
-      # Aceptar licencias
-      - name: Accept Android licenses
-        shell: bash
-        run: |
-          yes | "$SDKMANAGER" \
-            --sdk_root="$ANDROID_HOME" \
-            --licenses || true
-
-      # Instalar paquetes individualmente
-      - name: Install Android packages
-        shell: bash
-        run: |
-          set -e
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-            "platform-tools"
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-            "platforms;android-35"
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-            "build-tools;35.0.0"
-
-      # Comprobar Android SDK
-      - name: Verify Android SDK
-        run: |
           test -d "$ANDROID_HOME/platforms/android-35"
           test -d "$ANDROID_HOME/build-tools/35.0.0"
-          test -d "$ANDROID_HOME/platform-tools"
 
-          echo "Android SDK ready."
+          echo "Android SDK is ready."
 
-      # Comprobar estructura
       - name: Validate project
+        shell: bash
         run: |
           set -e
 
@@ -105,42 +67,53 @@ jobs:
           test -f gradle.properties
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
-          test -f app/src/main/assets/touch-controls.js
           test -f app/src/main/java/com/shadopan/touch/MainActivity.kt
 
-          echo "Project files verified."
+          echo "Project structure verified."
 
-      # Instalar Gradle 8.9
-      - name: Setup Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      # Compilar
-      - name: Build Debug APK
+      - name: Build universal debug APK
+        shell: bash
         run: |
-          gradle assembleDebug \
-            --no-daemon \
-            --stacktrace
+          set -e
 
-      # Verificar resultado
+          gradle --version
+
+          gradle clean assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --warning-mode all
+
       - name: Verify APK
         shell: bash
         run: |
+          set -e
+
           APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-          if [ ! -f "$APK" ]; then
-            echo "APK generation failed."
-            exit 1
-          fi
+          test -f "$APK"
+          test -f "$AAPT"
+          test -f "$APKSIGNER"
 
+          echo "APK information:"
+          "$AAPT" dump badging "$APK" | head -n 8
+
+          echo "Checking APK signature:"
+          "$APKSIGNER" verify --verbose "$APK"
+
+          echo "APK successfully generated and verified."
           ls -lh "$APK"
 
-      # Publicar APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ShadopanTouch-Android-APK
+          name: ShadopanTouch-2.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
